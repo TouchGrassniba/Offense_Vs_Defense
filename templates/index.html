@@ -3,89 +3,97 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Offense vs Defense — Demo Kriptografi Kata Sandi</title>
+  <title>Offense vs Defense — Alur Hash Password</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <header>
     <h1>Offense vs Defense</h1>
-    <p>Tiga panel: kenali hash, serang hash cepat, lalu lihat kenapa Argon2id bertahan.</p>
+    <p>Ikuti alurnya dari atas ke bawah: buat hash &rarr; bobol &rarr; perkuat dengan Argon2id &rarr; coba bobol lagi.</p>
   </header>
 
-  <main class="grid">
+  <main class="flow">
 
-    <!-- PANEL 1: HASH IDENTIFIER -->
-    <section class="panel">
-      <h2>1. Hash Identifier <span class="tag neutral">Analisis</span></h2>
-      <div class="sub">Tebak jenis hash dari awalan dan panjangnya.</div>
-      <label for="id-input">Hash</label>
-      <input type="text" id="id-input" placeholder="mis. 5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8">
-      <button class="neutral" onclick="identify()">Identifikasi</button>
-      <div class="out" id="id-out">Tempel sebuah hash lalu klik Identifikasi.</div>
+    <!-- LANGKAH 1 -->
+    <section class="step">
+      <div class="step-head"><span class="num">1</span> Buat hash dari password-mu</div>
+      <p class="sub">Simpan password sebagai hash biasa — jenis yang biasa dipakai dan bisa diserang cracker.</p>
+      <div class="row">
+        <div style="flex:3"><label for="p1-pass">Password</label>
+          <input type="text" id="p1-pass" placeholder="mis. dragon (ada di wordlist, biar bisa terbukti kebobol)"></div>
+        <div style="flex:1"><label for="p1-algo">Metode</label>
+          <select id="p1-algo"><option value="sha256">SHA-256</option><option value="md5">MD5</option></select></div>
+      </div>
+      <button class="neutral" onclick="makeHash()">Buat hash</button>
+      <div class="out" id="p1-out">Hash yang dihasilkan muncul di sini.</div>
     </section>
 
-    <!-- PANEL 2: HASH CRACKER -->
-    <section class="panel">
-      <h2>2. Hash Cracker <span class="tag attack">Serangan</span></h2>
-      <div class="sub">Pecah MD5/SHA-1/SHA-256/SHA-512. Wordlist: {{ wordlist_size }} kata.</div>
-      <label for="crack-input">Hash target</label>
-      <input type="text" id="crack-input" placeholder="hash yang ingin dipecah">
+    <div class="arrow">&darr;&nbsp; hash ini otomatis dikirim ke langkah 2 &amp; 3</div>
+
+    <!-- LANGKAH 2 -->
+    <section class="step attack-border">
+      <div class="step-head"><span class="num">2</span> Uji di Hash Cracker <span class="tag attack">Serangan</span></div>
+      <p class="sub">Cracker mencoba kata demi kata dari wordlist. Hash cepat biasanya pecah seketika.</p>
+      <div class="field" id="p2-field">(buat hash dulu di langkah 1)</div>
       <div class="row">
-        <div>
-          <label for="crack-mode">Mode</label>
-          <select id="crack-mode" onchange="toggleBrute()">
+        <div><label for="p2-mode">Mode</label>
+          <select id="p2-mode" onchange="toggleBruteP2()">
             <option value="dictionary">Kamus (wordlist)</option>
             <option value="bruteforce">Brute force</option>
-          </select>
-        </div>
-        <div id="brute-opts" style="display:none">
-          <label for="crack-maxlen">Panjang maks</label>
-          <select id="crack-maxlen">
+          </select></div>
+        <div id="p2-brute" style="display:none"><label for="p2-maxlen">Panjang maks</label>
+          <select id="p2-maxlen">
             <option>3</option><option selected>4</option><option>5</option>
-          </select>
-        </div>
+            <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+          </select></div>
       </div>
-      <div class="row">
-        <div><label for="crack-salt">Salt (opsional)</label><input type="text" id="crack-salt" placeholder="kosongkan jika tak ada"></div>
-        <div><label for="crack-saltpos">Posisi salt</label>
-          <select id="crack-saltpos"><option value="prepend">prepend</option><option value="append">append</option></select>
-        </div>
-      </div>
-      <button class="attack" onclick="crack()">Pecahkan</button>
-      <div class="out" id="crack-out">Masukkan hash. Jenisnya ditebak otomatis dari panjang.</div>
+      <button class="attack" id="p2-btn" onclick="crackWeak()" disabled>Pecahkan hash ini</button>
+      <div class="out" id="p2-out"></div>
     </section>
 
-    <!-- PANEL 3: PASSWORD VAULT -->
-    <section class="panel">
-      <h2>3. Password Vault <span class="tag defense">Pertahanan</span></h2>
-      <div class="sub">Argon2id (64 MiB, t=3) &rarr; kunci &rarr; AES-256-GCM.</div>
-      <label for="v-master">Master password</label>
-      <input type="password" id="v-master" placeholder="master password">
-      <label for="v-secret">Rahasia yang disimpan</label>
-      <input type="text" id="v-secret" placeholder="mis. token API, catatan">
+    <div class="arrow">&darr;&nbsp; sekarang perkuat: bungkus hash tadi dengan Argon2id</div>
+
+    <!-- LANGKAH 3 -->
+    <section class="step defense-border">
+      <div class="step-head"><span class="num">3</span> Bungkus dengan Argon2id <span class="tag defense">Pertahanan</span></div>
+      <p class="sub">Argon2id (mesin lambat yang sama dengan password vault) membungkus hash tadi menjadi hash yang berat diserang.</p>
+      <div class="field" id="p3-field">(buat hash dulu di langkah 1)</div>
+      <button class="defense" id="p3-btn" onclick="wrapHash()" disabled>Bungkus &rarr; Argon2id(hash)</button>
+      <div class="out" id="p3-out"></div>
+    </section>
+
+    <div class="arrow">&darr;&nbsp; uji hash yang sudah dibungkus dengan cracker yang sama</div>
+
+    <!-- LANGKAH 4 -->
+    <section class="step attack-border">
+      <div class="step-head"><span class="num">4</span> Uji hash terbungkus di Cracker <span class="tag attack">Serangan</span></div>
+      <p class="sub">Cracker yang sama kini harus melewati Argon2id setiap tebakan. Lihat bedanya dengan langkah 2.</p>
+      <div class="field" id="p4-field">(bungkus dulu di langkah 3)</div>
+      <button class="attack" id="p4-btn" onclick="crackWrapped()" disabled>Coba pecahkan hash terbungkus</button>
+      <div class="out" id="p4-out"></div>
+    </section>
+
+    <!-- ALAT BANTU: IDENTIFIER -->
+    <section class="step neutral-border">
+      <div class="step-head">🔎 Identifier <span class="tag neutral">Alat bantu</span></div>
+      <p class="sub">Tempel hash apa pun dari langkah mana saja. Ia akan menyebut tegas: ini MD5, SHA-256, atau Argon2id.</p>
+      <input type="text" id="id-input" placeholder="tempel hash di sini">
+      <button class="neutral" onclick="identify()">Identifikasi</button>
+      <div class="out" id="id-out">Hasil identifikasi muncul di sini.</div>
+    </section>
+
+    <!-- BONUS: VAULT AES-GCM -->
+    <section class="step">
+      <div class="step-head">➕ Bonus: Password Vault (AES-256-GCM)</div>
+      <p class="sub">Konsep terpisah: kalau mau menyimpan RAHASIA (bukan sekadar verifikasi password), Argon2id menurunkan kunci lalu AES-GCM mengenkripsinya.</p>
+      <div class="row">
+        <div><label for="v-master">Master password</label><input type="password" id="v-master" placeholder="master password"></div>
+        <div><label for="v-secret">Rahasia</label><input type="text" id="v-secret" placeholder="mis. token API"></div>
+      </div>
       <button class="defense" onclick="vaultEncrypt()">Enkripsi</button>
-      <div class="out" id="v-out">Hasil enkripsi muncul di sini, lengkap dengan waktu Argon2id.</div>
+      <div class="out" id="v-out"></div>
       <button class="ghost" onclick="vaultDecrypt()">Dekripsi balik (uji integritas)</button>
       <div class="hint" id="v-hint"></div>
-    </section>
-
-    <!-- PANEL 4: LABORATORIUM PERBANDINGAN (menyatukan ketiganya) -->
-    <section class="panel wide">
-      <h2>4. Laboratorium: Satu Password, Tiga Perlindungan <span class="tag neutral">Gabungan</span></h2>
-      <div class="sub">Simpan satu password dengan tiga metode, lalu serang ketiganya dengan cracker yang sama.</div>
-      <div class="row">
-        <div style="flex:3">
-          <label for="lab-pass">Password</label>
-          <input type="text" id="lab-pass" placeholder="mis. dragon (ada di wordlist, biar bisa terpecah)">
-        </div>
-        <div style="flex:1">
-          <label for="lab-algo">Hash cepat</label>
-          <select id="lab-algo"><option value="sha256">SHA-256</option><option value="md5">MD5</option></select>
-        </div>
-      </div>
-      <button class="neutral" onclick="runCompare()">Bandingkan &amp; Serang</button>
-      <div class="hint" id="lab-note">Serangan ke metode lambat dibatasi beberapa detik, jadi tunggu sebentar.</div>
-      <div class="out" id="lab-out">Hasil perbandingan muncul di sini sebagai tabel.</div>
     </section>
 
   </main>

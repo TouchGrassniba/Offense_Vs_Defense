@@ -1,16 +1,19 @@
 # Offense vs Defense — Demo Kriptografi Kata Sandi
 
-Web lokal satu halaman dengan tiga panel, untuk UAS Kriptografi. Menunjukkan
-sisi **serangan** dan **pertahanan** dari penyimpanan kata sandi:
+Web lokal satu halaman yang disusun sebagai **alur berurutan**, untuk UAS
+Kriptografi. Ikuti dari atas ke bawah:
 
-1. **Hash Identifier** — mengenali jenis hash dari awalan dan panjangnya.
-2. **Hash Cracker** (serangan) — memecah MD5/SHA-1/SHA-256/SHA-512 dengan
-   serangan kamus atau brute force. Mendukung salt (prepend/append).
-3. **Password Vault** (pertahanan) — menurunkan kunci dengan **Argon2id**
-   lalu mengenkripsi dengan **AES-256-GCM**, dan membuktikan integritasnya.
-4. **Laboratorium** (gabungan) — mengambil satu password, menyimpannya dengan
-   tiga metode (hash cepat, Argon2id, dan pembungkusan Argon2id(hash cepat)),
-   lalu menyerang ketiganya dengan serangan kamus yang sama untuk dibandingkan.
+1. **Buat hash** — ketik password, jadikan hash biasa (MD5/SHA-256).
+2. **Uji di Cracker** (serangan) — hash cepat tadi diserang kamus/brute force;
+   biasanya pecah seketika.
+3. **Bungkus dengan Argon2id** (pertahanan) — hash tadi dibungkus jadi
+   `Argon2id(hash)`, menghasilkan hash lambat `$argon2id$...`.
+4. **Uji lagi di Cracker** — cracker yang sama kini harus melewati Argon2id
+   tiap tebakan, jadi jauh lebih lambat sampai tak praktis.
+
+Di bawahnya ada **Identifier** (menyebut tegas sebuah hash itu MD5, SHA-256,
+atau Argon2id, dan apakah bisa diserang cracker) dan bonus **Password Vault**
+(Argon2id + AES-256-GCM untuk mengenkripsi rahasia, dengan uji integritas).
 
 Inti pelajarannya tampil di satu layar: cracker bisa mencoba **ratusan ribu
 sampai jutaan tebakan per detik**, sedangkan Argon2id hanya memproses
@@ -77,18 +80,21 @@ offense-vs-defense/
 └── requirements.txt
 ```
 
-## Alur demo yang disarankan (Panel 4)
+## Alur demo yang disarankan
 
-Ketik satu password yang ada di wordlist, mis. `dragon`, lalu klik
-"Bandingkan & Serang". Kamu akan melihat satu tabel: password yang sama
-ditemukan di percobaan yang sama, tetapi hash cepat terpecah dalam sepersekian
-detik sedangkan Argon2id dan versi bungkusnya ribuan kali lebih lambat.
-Salin "bentuk tersimpan" di bawah tabel ke Panel 1 untuk melihat Identifier
-menandai `$argon2id$...` sebagai "bukan hash cepat". Dengan begitu keempat
-panel terhubung: kenali → serang → bandingkan → lindungi.
+1. **Langkah 1:** ketik `dragon` (ada di wordlist), metode SHA-256, klik "Buat hash".
+2. **Langkah 2:** klik "Pecahkan hash ini" → terpecah seketika, ratusan ribu tebakan/detik.
+3. **Langkah 3:** klik "Bungkus → Argon2id(hash)" → keluar string `$argon2id$...`.
+4. **Langkah 4:** klik "Coba pecahkan hash terbungkus" → cracker yang sama kini
+   melambat drastis (beberapa tebakan/detik), karena tiap tebakan harus
+   melewati Argon2id.
 
-Poin "wrapped" = `Argon2id(SHA-256(password))` adalah cara dunia nyata
-melindungi hash lama yang terlanjur ada: karena password asli tak bisa
+Lalu salin string `$argon2id$...` ke Identifier: ia akan menyebut "Argon2id —
+lambat/aman", sedangkan hash dari langkah 1 disebut "SHA-256 — bisa diserang".
+Dengan begitu ketiganya terhubung: **buat → bobol → perkuat → cek**.
+
+Langkah 3 memakai pembungkusan `Argon2id(SHA-256(password))`. Inilah cara dunia
+nyata melindungi hash lama yang terlanjur ada: karena password asli tak bisa
 dikembalikan dari hash, hash lama itu dibungkus lagi dengan KDF lambat.
 
 ## Ide untuk laporan

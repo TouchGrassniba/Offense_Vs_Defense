@@ -119,6 +119,32 @@ button.ghost { background: var(--panel-2); color: var(--muted); border: 1px soli
 
 .panel.wide { grid-column: 1 / -1; }
 
+/* Alur berurutan (pipeline) */
+.flow { max-width: 760px; margin: 0 auto; padding: 24px; }
+.step {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+}
+.step-head { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; font-weight: 600; }
+.step .sub { color: var(--muted); font-size: 0.82rem; margin: 4px 0 6px; }
+.num {
+  display: inline-flex; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--neutral); color: #0f1419;
+  align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem;
+}
+.step.attack-border { border-left: 3px solid var(--attack); }
+.step.defense-border { border-left: 3px solid var(--defense); }
+.step.neutral-border { border-left: 3px solid var(--neutral); }
+.arrow { text-align: center; color: var(--muted); font-size: 0.82rem; padding: 10px 0; }
+.field {
+  font-family: var(--mono); font-size: 0.76rem;
+  background: var(--bg); border: 1px dashed var(--border); border-radius: 8px;
+  padding: 10px; word-break: break-all; margin-top: 10px; color: var(--muted);
+}
+.verdict { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+
 table.cmp { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-bottom: 10px; }
 table.cmp th, table.cmp td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
 table.cmp th { color: var(--muted); font-weight: 600; }

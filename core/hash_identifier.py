@@ -44,7 +44,7 @@ CRACKABLE = {"MD5", "SHA-1", "SHA-256", "SHA-512"}
 _HEX_RE = re.compile(r"^[0-9a-fA-F]+$")
 
 
-def identify(raw: str) -> dict:
+def _identify(raw: str) -> dict:
     """Kembalikan hasil identifikasi untuk satu string hash.
 
     Struktur hasil:
@@ -101,3 +101,12 @@ def identify(raw: str) -> dict:
         note = ("Panjang 32 hex ambigu: MD5 dan NTLM identik panjangnya. "
                 "Cracker di sini mengasumsikan MD5.")
     return {"input": value, "candidates": candidates, "note": note}
+
+
+def identify(raw: str) -> dict:
+    """Pembungkus publik: tambahkan 'verdict' (algoritma utama) dan 'crackable'
+    agar panel Identifier bisa menyebut tegas ini algoritma apa."""
+    res = _identify(raw)
+    res["crackable"] = any(c["crackable"] for c in res["candidates"])
+    res["verdict"] = res["candidates"][0]["name"] if res["candidates"] else None
+    return res

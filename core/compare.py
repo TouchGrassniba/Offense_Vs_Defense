@@ -119,3 +119,16 @@ def run(password: str, words: list[str], fast_algo: str = "sha256") -> dict:
         "rockyou_size": ROCKYOU_SIZE,
         "budget": SLOW_BUDGET,
     }
+
+
+def wrap(hash_str: str) -> str:
+    """Bungkus sebuah hash (atau teks apa pun) dengan Argon2id → '$argon2id$...'.
+    Inilah cara melindungi hash lama yang terlanjur ada."""
+    return PH.hash(hash_str)
+
+
+def attack_argon_hash(hash_str: str, words: list[str], inner_algo: str | None = None) -> dict:
+    """Serang hash Argon2id dengan serangan kamus (dibatasi waktu).
+    inner_algo diisi ('md5'/'sha256') jika hash membungkus hash cepat,
+    yaitu Argon2id(inner_algo(password))."""
+    return _attack_argon(hash_str, words, fast_algo=inner_algo)

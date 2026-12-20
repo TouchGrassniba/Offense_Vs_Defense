@@ -16,6 +16,7 @@ untuk dipasang di internet.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
@@ -40,12 +41,45 @@ def api_identify():
     return jsonify(hash_identifier.identify(data.get("hash", "")))
 
 
+@app.post("/api/make_hash")
+def api_make_hash():
+    """Langkah 1: buat hash cepat (MD5/SHA-256) dari sebuah password."""
+    data = request.get_json(silent=True) or {}
+    password = (data.get("password") or "").strip()
+    algo = data.get("algo", "sha256")
+    if not password:
+        return jsonify({"error": "Password tidak boleh kosong."}), 400
+    if algo not in ("md5", "sha256"):
+        algo = "sha256"
+    digest = hashlib.new(algo, password.encode("utf-8")).hexdigest()
+    return jsonify({"hash": digest, "algo": algo})
+
+
+@app.post("/api/wrap")
+def api_wrap():
+    """Langkah 3: bungkus sebuah hash dengan Argon2id → '$argon2id$...'."""
+    data = request.get_json(silent=True) or {}
+    h = (data.get("hash") or "").strip()
+    if not h:
+        return jsonify({"error": "Tidak ada hash untuk dibungkus."}), 400
+    return jsonify({"wrapped": compare.wrap(h)})
+
+
 @app.post("/api/crack")
 def api_crack():
     data = request.get_json(silent=True) or {}
     target = (data.get("hash") or "").strip()
     salt = data.get("salt", "")
     position = data.get("salt_position", "prepend")
+
+    # Jika target adalah hash Argon2id, serang dengan cara lambat (dibatasi waktu).
+    if target.startswith("$argon2"):
+        inner = data.get("inner_algo") or None
+        res = compare.attack_argon_hash(target, WORDLIST, inner)
+        res["algorithm"] = "Argon2id" + (f" (membungkus {inner.upper()})" if inner else "")
+        res["slow"] = True
+        res["budget"] = compare.SLOW_BUDGET
+        return jsonify(res)
 
     # Pilih algoritma: dari permintaan, atau tebak dari panjang hash.
     algo = data.get("algorithm") or hash_cracker.detect_algorithm(target)
@@ -67,19 +101,8 @@ def api_crack():
         )
 
     result["algorithm"] = algo
+    result["slow"] = False
     return jsonify(result)
-
-
-@app.post("/api/compare")
-def api_compare():
-    data = request.get_json(silent=True) or {}
-    password = (data.get("password") or "").strip()
-    if not password:
-        return jsonify({"error": "Password tidak boleh kosong."}), 400
-    fast_algo = data.get("fast_algo", "sha256")
-    if fast_algo not in ("md5", "sha256"):
-        fast_algo = "sha256"
-    return jsonify(compare.run(password, WORDLIST, fast_algo))
 
 
 @app.post("/api/vault/encrypt")

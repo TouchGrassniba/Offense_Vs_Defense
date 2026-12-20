@@ -1,7 +1,8 @@
-// Frontend sederhana: tiap panel memanggil endpoint JSON-nya sendiri.
-// Tidak pakai framework — cukup fetch + sedikit penyusunan teks.
+// Alur berurutan: output tiap langkah disimpan dan dipakai langkah berikutnya.
 
-let lastBlob = ""; // menyimpan blob terakhir untuk tombol "Dekripsi balik"
+let lastHash = null;     // {hash, algo} dari langkah 1
+let lastWrapped = null;  // {wrapped, inner_algo} dari langkah 3
+let lastBlob = "";       // untuk bonus vault
 
 async function postJSON(url, body) {
   const res = await fetch(url, {
@@ -11,136 +12,145 @@ async function postJSON(url, body) {
   });
   return { ok: res.ok, data: await res.json() };
 }
+function fmt(n) { return Number(n).toLocaleString("id-ID"); }
 
-function fmt(n) { return n.toLocaleString("id-ID"); }
+// Tampilkan hasil serangan cracker (dipakai langkah 2 dan 4).
+function renderCrack(data, ok) {
+  if (!ok) return `<span class="bad">${data.error}</span>`;
+  const rate = data.rate >= 1000
+    ? `~${fmt(Math.round(data.rate))}/detik`
+    : `~${Number(data.rate).toFixed(2)}/detik`;
+  let h = `<span class="k">Algoritma:</span> ${data.algorithm}\n`;
+  h += `<span class="k">Percobaan:</span> ${fmt(data.attempts)}  <span class="k">Waktu:</span> ${data.elapsed}s  <span class="k">Kecepatan:</span> ${rate}\n\n`;
+  if (data.found) {
+    h += `<span class="ok big">✔ DIPECAHKAN: ${data.plaintext}</span>`;
+  } else {
+    h += `<span class="bad">✘ Tidak ditemukan.</span>`;
+    if (data.stopped) h += `\n<span class="k">Dihentikan di batas ${data.budget || ""}s — terlalu lambat untuk diselesaikan.</span>`;
+  }
+  return h;
+}
 
-// ---------- Panel 1: Identifier ----------
+// ---------- Langkah 1: buat hash ----------
+async function makeHash() {
+  const pass = document.getElementById("p1-pass").value;
+  const algo = document.getElementById("p1-algo").value;
+  const out = document.getElementById("p1-out");
+  out.textContent = "Membuat hash...";
+  const { ok, data } = await postJSON("/api/make_hash", { password: pass, algo });
+  if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
+
+  lastHash = { hash: data.hash, algo: data.algo };
+  lastWrapped = null;
+  const A = data.algo.toUpperCase();
+  out.innerHTML = `<span class="k">${A}("${pass}") =</span>\n${data.hash}`;
+
+  document.getElementById("p2-field").innerHTML = `<span class="k">Target (${A}):</span> ${data.hash}`;
+  document.getElementById("p3-field").innerHTML = `<span class="k">Hash yang akan dibungkus:</span> ${data.hash}`;
+  document.getElementById("p2-btn").disabled = false;
+  document.getElementById("p3-btn").disabled = false;
+
+  // reset langkah hilir
+  document.getElementById("p2-out").textContent = "";
+  document.getElementById("p3-out").textContent = "";
+  document.getElementById("p4-field").textContent = "(bungkus dulu di langkah 3)";
+  document.getElementById("p4-out").textContent = "";
+  document.getElementById("p4-btn").disabled = true;
+}
+
+// ---------- Langkah 2: bobol hash cepat ----------
+function toggleBruteP2() {
+  const m = document.getElementById("p2-mode").value;
+  document.getElementById("p2-brute").style.display = m === "bruteforce" ? "" : "none";
+}
+async function crackWeak() {
+  if (!lastHash) return;
+  const out = document.getElementById("p2-out");
+  out.textContent = "Menyerang...";
+  const mode = document.getElementById("p2-mode").value;
+  const body = {
+    hash: lastHash.hash,
+    algorithm: lastHash.algo === "md5" ? "MD5" : "SHA-256",
+    mode,
+  };
+  if (mode === "bruteforce") {
+    body.charset = "lower";
+    body.max_length = document.getElementById("p2-maxlen").value;
+  }
+  const { ok, data } = await postJSON("/api/crack", body);
+  out.innerHTML = renderCrack(data, ok);
+}
+
+// ---------- Langkah 3: bungkus dengan Argon2id ----------
+async function wrapHash() {
+  if (!lastHash) return;
+  const out = document.getElementById("p3-out");
+  out.textContent = "Membungkus dengan Argon2id...";
+  const { ok, data } = await postJSON("/api/wrap", { hash: lastHash.hash });
+  if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
+
+  lastWrapped = { wrapped: data.wrapped, inner_algo: lastHash.algo };
+  out.innerHTML = `<span class="k">Argon2id( ${lastHash.algo.toUpperCase()}-hash ) =</span>\n${data.wrapped}`;
+  document.getElementById("p4-field").innerHTML = `<span class="k">Target (Argon2id):</span> ${data.wrapped}`;
+  document.getElementById("p4-btn").disabled = false;
+  document.getElementById("p4-out").textContent = "";
+}
+
+// ---------- Langkah 4: coba bobol hash terbungkus ----------
+async function crackWrapped() {
+  if (!lastWrapped) return;
+  const out = document.getElementById("p4-out");
+  out.textContent = "Menyerang lewat Argon2id (perlu beberapa detik)...";
+  const { ok, data } = await postJSON("/api/crack", {
+    hash: lastWrapped.wrapped,
+    inner_algo: lastWrapped.inner_algo,
+  });
+  out.innerHTML = renderCrack(data, ok);
+}
+
+// ---------- Identifier ----------
 async function identify() {
   const out = document.getElementById("id-out");
   out.textContent = "Memproses...";
   const { data } = await postJSON("/api/identify", { hash: document.getElementById("id-input").value });
-  if (!data.candidates.length) {
+  if (!data.verdict) {
     out.innerHTML = `<span class="bad">Tidak dikenali.</span>\n${data.note || ""}`;
     return;
   }
-  let html = "Kandidat:\n";
-  for (const c of data.candidates) {
-    const mark = c.crackable ? '<span class="ok">dapat dipecahkan cracker</span>' : '<span class="k">(bukan hash cepat)</span>';
-    html += `  • <b>${c.name}</b> — ${c.basis} ${mark}\n`;
+  const tag = data.crackable
+    ? '<span class="bad">hash cepat — BISA diserang cracker</span>'
+    : '<span class="ok">lambat/aman — tidak bisa diserang cracker cepat</span>';
+  let h = `<span class="verdict">➜ ${data.verdict}</span>\n${tag}\n`;
+  if (data.candidates.length > 1) {
+    h += `<span class="k">kemungkinan lain:</span> ${data.candidates.slice(1).map(c => c.name).join(", ")}\n`;
   }
-  if (data.note) html += `\n<span class="k">Catatan:</span> ${data.note}`;
-  out.innerHTML = html;
+  if (data.note) h += `\n<span class="k">Catatan:</span> ${data.note}`;
+  out.innerHTML = h;
 }
 
-// ---------- Panel 2: Cracker ----------
-function toggleBrute() {
-  const mode = document.getElementById("crack-mode").value;
-  document.getElementById("brute-opts").style.display = mode === "bruteforce" ? "" : "none";
-}
-
-async function crack() {
-  const out = document.getElementById("crack-out");
-  out.textContent = "Menyerang...";
-  const body = {
-    hash: document.getElementById("crack-input").value,
-    mode: document.getElementById("crack-mode").value,
-    max_length: document.getElementById("crack-maxlen").value,
-    salt: document.getElementById("crack-salt").value,
-    salt_position: document.getElementById("crack-saltpos").value,
-  };
-  const { ok, data } = await postJSON("/api/crack", body);
-  if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
-
-  let html = `<span class="k">Algoritma:</span> ${data.algorithm}  <span class="k">Metode:</span> ${data.method}\n`;
-  html += `<span class="k">Percobaan:</span> ${fmt(data.attempts)}  <span class="k">Waktu:</span> ${data.elapsed}s\n`;
-  html += `<span class="k">Kecepatan:</span> ~${fmt(data.rate)} tebakan/detik\n\n`;
-  if (data.found) {
-    html += `<span class="ok big">✔ DIPECAHKAN: ${data.plaintext}</span>`;
-  } else {
-    html += `<span class="bad">✘ Tidak ditemukan.</span>`;
-    if (data.stopped) html += `\n<span class="k">${data.stopped}</span>`;
-  }
-  out.innerHTML = html;
-}
-
-// ---------- Panel 3: Vault ----------
+// ---------- Bonus: Vault AES-GCM ----------
 async function vaultEncrypt() {
   const out = document.getElementById("v-out");
   document.getElementById("v-hint").textContent = "";
   out.textContent = "Menurunkan kunci dengan Argon2id...";
-  const body = {
+  const { ok, data } = await postJSON("/api/vault/encrypt", {
     master: document.getElementById("v-master").value,
     secret: document.getElementById("v-secret").value,
-  };
-  const { ok, data } = await postJSON("/api/vault/encrypt", body);
+  });
   if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
-
   lastBlob = data.blob;
-  let html = `<span class="k">KDF:</span> ${data.params.kdf} `;
-  html += `(${data.params.memory_mib} MiB, t=${data.params.time_cost}, p=${data.params.parallelism})\n`;
-  html += `<span class="k">Cipher:</span> ${data.params.cipher}\n\n`;
-  html += `<span class="k">Waktu derivasi kunci:</span> <span class="ok">${data.kdf_seconds}s</span> `;
-  html += `(~${data.kdf_rate} derivasi/detik)\n`;
-  html += `<span class="k">salt:</span> ${data.salt_hex}\n`;
-  html += `<span class="k">nonce:</span> ${data.nonce_hex}\n`;
-  html += `<span class="k">blob (salt+nonce+ciphertext, Base64):</span>\n${data.blob}`;
-  out.innerHTML = html;
-
-  document.getElementById("v-hint").innerHTML =
-    "Bandingkan ~" + data.kdf_rate + " derivasi/detik di sini dengan jutaan tebakan/detik di panel cracker. Itulah inti pertahanannya.";
+  let h = `<span class="k">${data.params.kdf} (${data.params.memory_mib} MiB, t=${data.params.time_cost}) + ${data.params.cipher}</span>\n`;
+  h += `<span class="k">Waktu derivasi kunci:</span> <span class="ok">${data.kdf_seconds}s</span>\n`;
+  h += `<span class="k">blob (salt+nonce+ciphertext, Base64):</span>\n${data.blob}`;
+  out.innerHTML = h;
 }
-
-// ---------- Panel 4: Laboratorium perbandingan ----------
-function rateText(res) {
-  if (res.rate >= 1000) return `~${fmt(Math.round(res.rate))} tebakan/detik`;
-  return `~${res.rate.toFixed(2)} tebakan/detik`;
-}
-function verdict(res) {
-  if (res.found) return `<span class="ok">✔ ${res.plaintext}</span>`;
-  if (res.stopped) return `<span class="bad">✘ belum ketemu (batas waktu)</span>`;
-  return `<span class="bad">✘ tidak ada di wordlist</span>`;
-}
-
-async function runCompare() {
-  const out = document.getElementById("lab-out");
-  out.textContent = "Membangun tiga bentuk & menyerang... (metode lambat perlu beberapa detik)";
-  const body = {
-    password: document.getElementById("lab-pass").value,
-    fast_algo: document.getElementById("lab-algo").value,
-  };
-  const { ok, data } = await postJSON("/api/compare", body);
-  if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
-
-  const fastName = data.fast_algo.toUpperCase();
-  const rows = [
-    [fastName + " (hash cepat)", data.attacks.fast, data.extrapolation.fast],
-    ["Argon2id", data.attacks.argon2id, data.extrapolation.argon2id],
-    ["Argon2id(" + fastName + ") — bungkus", data.attacks.wrapped, data.extrapolation.wrapped],
-  ];
-
-  let html = '<table class="cmp"><tr><th>Metode</th><th>Dipecahkan</th><th>Percobaan</th><th>Waktu</th><th>Kecepatan</th><th>Est. rockyou*</th></tr>';
-  for (const [name, res, extra] of rows) {
-    html += `<tr><td>${name}</td><td>${verdict(res)}</td><td>${fmt(res.attempts)}</td><td>${res.elapsed}s</td><td>${rateText(res)}</td><td>${extra}</td></tr>`;
-  }
-  html += "</table>";
-  html += `<div class="note-sm">*perkiraan kasar waktu mencoba ${fmt(data.rockyou_size)} kata di 1 inti CPU. Metode lambat dibatasi ${data.budget}s per serangan.</div>`;
-
-  // Tampilkan bentuk tersimpan supaya bisa ditempel ke Panel 1 (Identifier).
-  html += '<div class="forms"><b>Bentuk tersimpan</b> (tempel ke Panel 1 untuk cek):\n';
-  html += `<span class="k">${fastName}:</span> ${data.forms.fast}\n`;
-  html += `<span class="k">Argon2id:</span> ${data.forms.argon2id}\n`;
-  html += `<span class="k">Wrapped :</span> ${data.forms.wrapped}</div>`;
-  out.innerHTML = html;
-}
-
 async function vaultDecrypt() {
   const hint = document.getElementById("v-hint");
   if (!lastBlob) { hint.innerHTML = '<span class="bad">Enkripsi dulu sesuatu.</span>'; return; }
-  const body = { master: document.getElementById("v-master").value, blob: lastBlob };
-  const { ok, data } = await postJSON("/api/vault/decrypt", body);
-  if (ok) {
-    hint.innerHTML = `<span style="color:var(--ok)">Dekripsi berhasil → "${data.plaintext}". GCM memverifikasi data tidak diubah.</span>`;
-  } else {
-    hint.innerHTML = `<span class="bad">${data.error}</span>`;
-  }
+  const { ok, data } = await postJSON("/api/vault/decrypt", {
+    master: document.getElementById("v-master").value, blob: lastBlob,
+  });
+  hint.innerHTML = ok
+    ? `<span style="color:var(--ok)">Dekripsi berhasil → "${data.plaintext}". GCM memverifikasi data tidak diubah.</span>`
+    : `<span class="bad">${data.error}</span>`;
 }

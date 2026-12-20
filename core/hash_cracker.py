@@ -43,7 +43,7 @@ CHARSETS = {
 
 # Batas aman supaya permintaan web tidak menggantung selamanya.
 BRUTEFORCE_TIME_LIMIT = 5.0   # detik
-BRUTEFORCE_MAX_LENGTH = 5     # karakter
+BRUTEFORCE_MAX_LENGTH = 10    # karakter
 
 
 def detect_algorithm(target: str) -> str | None:
