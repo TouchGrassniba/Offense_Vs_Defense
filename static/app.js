@@ -45,6 +45,7 @@ async function crack() {
     hash: document.getElementById("cr-hash").value,
     charset: document.getElementById("cr-charset").value,
     max_length: document.getElementById("cr-maxlen").value,
+    inner_algo: document.getElementById("cr-argon").value,
   });
   if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
 
@@ -93,11 +94,17 @@ async function identify() {
 // ---------- Bagian 4: Argon2id ----------
 async function makeArgon() {
   const out = document.getElementById("ar-out");
+  const mode = document.getElementById("ar-mode").value;
   out.textContent = "Menghitung Argon2id (sengaja lambat, tunggu sebentar)...";
   const { ok, data } = await postJSON("/api/argon", {
     password: document.getElementById("ar-pass").value,
+    inner_algo: mode,
   });
   if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
-  out.innerHTML = hashLine("Argon2id", data.hash) +
-    '<div class="k" style="margin-top:8px">Salin hash ini, tempel ke Cracker (Bagian 2), lalu brute force. Bandingkan dengan hasil hash cepat.</div>';
+  const label = mode === "" ? "Argon2id langsung"
+    : (mode === "md5" ? "Argon2id (bungkus MD5)" : "Argon2id (bungkus SHA-256)");
+  const pick = mode === "" ? "Argon2id langsung"
+    : (mode === "md5" ? "Bungkus MD5" : "Bungkus SHA-256");
+  out.innerHTML = hashLine(label, data.hash) +
+    `<div class="k" style="margin-top:8px">Salin hash ini, tempel ke Cracker (Bagian 2), pilih jenis "${pick}" yang sama, lalu brute force.</div>`;
 }

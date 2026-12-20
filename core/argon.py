@@ -18,6 +18,7 @@ password-manager di repo acuan), bukan membungkus hash lama.
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import time
 
@@ -33,13 +34,28 @@ PH = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, 
 ARGON_BUDGET = 6.0
 
 
-def make(password: str) -> str:
-    """Simpan password sebagai hash Argon2id."""
-    return PH.hash(password)
+def _inner(password: str, inner_algo: str | None) -> str:
+    """Isi yang masuk ke Argon2id. Tanpa inner_algo: password apa adanya (langsung).
+    Dengan inner_algo ('md5'/'sha256'): hash cepat lebih dulu (pembungkusan)."""
+    if inner_algo:
+        return hashlib.new(inner_algo, password.encode("utf-8")).hexdigest()
+    return password
 
 
-def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4) -> dict:
-    """Brute force sebuah hash Argon2id, dibatasi waktu ARGON_BUDGET."""
+def _label(inner_algo: str | None) -> str:
+    return f"Argon2id (bungkus {inner_algo.upper()})" if inner_algo else "Argon2id (langsung)"
+
+
+def make(password: str, inner_algo: str | None = None) -> str:
+    """Simpan password sebagai Argon2id. inner_algo='md5'/'sha256' untuk membungkus
+    hash cepat lebih dulu: Argon2id(inner(password))."""
+    return PH.hash(_inner(password, inner_algo))
+
+
+def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4,
+               inner_algo: str | None = None) -> dict:
+    """Brute force sebuah hash Argon2id, dibatasi waktu ARGON_BUDGET.
+    inner_algo harus cocok dengan cara hash itu dibuat (langsung vs bungkus)."""
     charset = CHARSETS.get(charset_name, CHARSETS["lower"])
     max_length = min(max_length, BRUTEFORCE_MAX_LENGTH)
 
@@ -55,7 +71,7 @@ def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4
             attempts += 1
             word = "".join(combo)
             try:
-                PH.verify(argon_hash, word)
+                PH.verify(argon_hash, _inner(word, inner_algo))
                 found = word
                 break
             except Exception:
@@ -73,7 +89,7 @@ def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4
         "attempts": attempts,
         "elapsed": round(elapsed, 4),
         "rate": rate,
-        "algorithm": "Argon2id",
+        "algorithm": _label(inner_algo),
         "charset_size": len(charset),
         "max_length": max_length,
         "keyspace": keyspace,

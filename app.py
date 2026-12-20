@@ -63,7 +63,10 @@ def api_crack():
 
     # Hash Argon2id -> serangan lambat (dibatasi waktu).
     if target.startswith("$argon2"):
-        return jsonify(argon.bruteforce(target, charset, max_length))
+        inner = data.get("inner_algo") or None
+        if inner not in (None, "md5", "sha256"):
+            inner = None
+        return jsonify(argon.bruteforce(target, charset, max_length, inner))
 
     # Hash cepat -> tebak algoritma dari panjang, lalu brute force.
     algo = hash_cracker.detect_algorithm(target)
@@ -87,7 +90,10 @@ def api_argon():
     password = (data.get("password") or "").strip()
     if not password:
         return jsonify({"error": "Password tidak boleh kosong."}), 400
-    return jsonify({"hash": argon.make(password)})
+    inner = data.get("inner_algo") or None
+    if inner not in (None, "md5", "sha256"):
+        inner = None
+    return jsonify({"hash": argon.make(password, inner)})
 
 
 if __name__ == "__main__":
