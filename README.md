@@ -8,6 +8,9 @@ sisi **serangan** dan **pertahanan** dari penyimpanan kata sandi:
    serangan kamus atau brute force. Mendukung salt (prepend/append).
 3. **Password Vault** (pertahanan) — menurunkan kunci dengan **Argon2id**
    lalu mengenkripsi dengan **AES-256-GCM**, dan membuktikan integritasnya.
+4. **Laboratorium** (gabungan) — mengambil satu password, menyimpannya dengan
+   tiga metode (hash cepat, Argon2id, dan pembungkusan Argon2id(hash cepat)),
+   lalu menyerang ketiganya dengan serangan kamus yang sama untuk dibandingkan.
 
 Inti pelajarannya tampil di satu layar: cracker bisa mencoba **ratusan ribu
 sampai jutaan tebakan per detik**, sedangkan Argon2id hanya memproses
@@ -66,12 +69,27 @@ offense-vs-defense/
 ├── core/
 │   ├── hash_identifier.py    # panel 1
 │   ├── hash_cracker.py       # panel 2 (serangan)
-│   └── password_vault.py     # panel 3 (pertahanan)
+│   ├── password_vault.py     # panel 3 (pertahanan)
+│   └── compare.py            # panel 4 (perbandingan tiga metode)
 ├── templates/index.html      # tampilan tiga panel
 ├── static/style.css, app.js  # gaya + logika frontend
 ├── wordlists/common.txt      # daftar kata untuk serangan kamus
 └── requirements.txt
 ```
+
+## Alur demo yang disarankan (Panel 4)
+
+Ketik satu password yang ada di wordlist, mis. `dragon`, lalu klik
+"Bandingkan & Serang". Kamu akan melihat satu tabel: password yang sama
+ditemukan di percobaan yang sama, tetapi hash cepat terpecah dalam sepersekian
+detik sedangkan Argon2id dan versi bungkusnya ribuan kali lebih lambat.
+Salin "bentuk tersimpan" di bawah tabel ke Panel 1 untuk melihat Identifier
+menandai `$argon2id$...` sebagai "bukan hash cepat". Dengan begitu keempat
+panel terhubung: kenali → serang → bandingkan → lindungi.
+
+Poin "wrapped" = `Argon2id(SHA-256(password))` adalah cara dunia nyata
+melindungi hash lama yang terlanjur ada: karena password asli tak bisa
+dikembalikan dari hash, hash lama itu dibungkus lagi dengan KDF lambat.
 
 ## Ide untuk laporan
 

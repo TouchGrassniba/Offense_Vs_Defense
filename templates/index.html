@@ -69,6 +69,25 @@
       <div class="hint" id="v-hint"></div>
     </section>
 
+    <!-- PANEL 4: LABORATORIUM PERBANDINGAN (menyatukan ketiganya) -->
+    <section class="panel wide">
+      <h2>4. Laboratorium: Satu Password, Tiga Perlindungan <span class="tag neutral">Gabungan</span></h2>
+      <div class="sub">Simpan satu password dengan tiga metode, lalu serang ketiganya dengan cracker yang sama.</div>
+      <div class="row">
+        <div style="flex:3">
+          <label for="lab-pass">Password</label>
+          <input type="text" id="lab-pass" placeholder="mis. dragon (ada di wordlist, biar bisa terpecah)">
+        </div>
+        <div style="flex:1">
+          <label for="lab-algo">Hash cepat</label>
+          <select id="lab-algo"><option value="sha256">SHA-256</option><option value="md5">MD5</option></select>
+        </div>
+      </div>
+      <button class="neutral" onclick="runCompare()">Bandingkan &amp; Serang</button>
+      <div class="hint" id="lab-note">Serangan ke metode lambat dibatasi beberapa detik, jadi tunggu sebentar.</div>
+      <div class="out" id="lab-out">Hasil perbandingan muncul di sini sebagai tabel.</div>
+    </section>
+
   </main>
 
   <footer>

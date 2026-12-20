@@ -20,7 +20,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
 
-from core import hash_cracker, hash_identifier, password_vault
+from core import compare, hash_cracker, hash_identifier, password_vault
 
 app = Flask(__name__)
 
@@ -68,6 +68,18 @@ def api_crack():
 
     result["algorithm"] = algo
     return jsonify(result)
+
+
+@app.post("/api/compare")
+def api_compare():
+    data = request.get_json(silent=True) or {}
+    password = (data.get("password") or "").strip()
+    if not password:
+        return jsonify({"error": "Password tidak boleh kosong."}), 400
+    fast_algo = data.get("fast_algo", "sha256")
+    if fast_algo not in ("md5", "sha256"):
+        fast_algo = "sha256"
+    return jsonify(compare.run(password, WORDLIST, fast_algo))
 
 
 @app.post("/api/vault/encrypt")

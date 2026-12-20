@@ -117,5 +117,14 @@ button.ghost { background: var(--panel-2); color: var(--muted); border: 1px soli
 .out .big { font-size: 1.05rem; }
 .hint { color: var(--warn); font-size: 0.78rem; margin-top: 8px; }
 
+.panel.wide { grid-column: 1 / -1; }
+
+table.cmp { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-bottom: 10px; }
+table.cmp th, table.cmp td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
+table.cmp th { color: var(--muted); font-weight: 600; }
+table.cmp tr:first-child td { }
+.note-sm { color: var(--muted); font-size: 0.72rem; margin-bottom: 10px; }
+.forms { font-family: var(--mono); font-size: 0.72rem; white-space: pre-wrap; word-break: break-all; color: var(--text); border-top: 1px dashed var(--border); padding-top: 8px; }
+
 footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 24px 36px; }
 footer code { color: var(--neutral); }

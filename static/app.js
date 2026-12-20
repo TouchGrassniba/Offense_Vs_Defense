@@ -90,6 +90,49 @@ async function vaultEncrypt() {
     "Bandingkan ~" + data.kdf_rate + " derivasi/detik di sini dengan jutaan tebakan/detik di panel cracker. Itulah inti pertahanannya.";
 }
 
+// ---------- Panel 4: Laboratorium perbandingan ----------
+function rateText(res) {
+  if (res.rate >= 1000) return `~${fmt(Math.round(res.rate))} tebakan/detik`;
+  return `~${res.rate.toFixed(2)} tebakan/detik`;
+}
+function verdict(res) {
+  if (res.found) return `<span class="ok">✔ ${res.plaintext}</span>`;
+  if (res.stopped) return `<span class="bad">✘ belum ketemu (batas waktu)</span>`;
+  return `<span class="bad">✘ tidak ada di wordlist</span>`;
+}
+
+async function runCompare() {
+  const out = document.getElementById("lab-out");
+  out.textContent = "Membangun tiga bentuk & menyerang... (metode lambat perlu beberapa detik)";
+  const body = {
+    password: document.getElementById("lab-pass").value,
+    fast_algo: document.getElementById("lab-algo").value,
+  };
+  const { ok, data } = await postJSON("/api/compare", body);
+  if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
+
+  const fastName = data.fast_algo.toUpperCase();
+  const rows = [
+    [fastName + " (hash cepat)", data.attacks.fast, data.extrapolation.fast],
+    ["Argon2id", data.attacks.argon2id, data.extrapolation.argon2id],
+    ["Argon2id(" + fastName + ") — bungkus", data.attacks.wrapped, data.extrapolation.wrapped],
+  ];
+
+  let html = '<table class="cmp"><tr><th>Metode</th><th>Dipecahkan</th><th>Percobaan</th><th>Waktu</th><th>Kecepatan</th><th>Est. rockyou*</th></tr>';
+  for (const [name, res, extra] of rows) {
+    html += `<tr><td>${name}</td><td>${verdict(res)}</td><td>${fmt(res.attempts)}</td><td>${res.elapsed}s</td><td>${rateText(res)}</td><td>${extra}</td></tr>`;
+  }
+  html += "</table>";
+  html += `<div class="note-sm">*perkiraan kasar waktu mencoba ${fmt(data.rockyou_size)} kata di 1 inti CPU. Metode lambat dibatasi ${data.budget}s per serangan.</div>`;
+
+  // Tampilkan bentuk tersimpan supaya bisa ditempel ke Panel 1 (Identifier).
+  html += '<div class="forms"><b>Bentuk tersimpan</b> (tempel ke Panel 1 untuk cek):\n';
+  html += `<span class="k">${fastName}:</span> ${data.forms.fast}\n`;
+  html += `<span class="k">Argon2id:</span> ${data.forms.argon2id}\n`;
+  html += `<span class="k">Wrapped :</span> ${data.forms.wrapped}</div>`;
+  out.innerHTML = html;
+}
+
 async function vaultDecrypt() {
   const hint = document.getElementById("v-hint");
   if (!lastBlob) { hint.innerHTML = '<span class="bad">Enkripsi dulu sesuatu.</span>'; return; }
