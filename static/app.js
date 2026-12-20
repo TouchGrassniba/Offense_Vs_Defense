@@ -17,6 +17,9 @@ function fmt(n) { return Number(n).toLocaleString("id-ID"); }
 // Tampilkan hasil serangan cracker (dipakai langkah 2 dan 4).
 function renderCrack(data, ok) {
   if (!ok) return `<span class="bad">${data.error}</span>`;
+  if (data.refused) {
+    return `<span class="verdict">➜ ${data.algorithm}</span>\n<span class="bad">✘ ${data.message}</span>`;
+  }
   const rate = data.rate >= 1000
     ? `~${fmt(Math.round(data.rate))}/detik`
     : `~${Number(data.rate).toFixed(2)}/detik`;
@@ -104,7 +107,28 @@ async function crackWrapped() {
   const { ok, data } = await postJSON("/api/crack", {
     hash: lastWrapped.wrapped,
     inner_algo: lastWrapped.inner_algo,
+    allow_slow: true,
   });
+  out.innerHTML = renderCrack(data, ok);
+}
+
+// ---------- Cracker manual (tempel hash sendiri) ----------
+function toggleBruteMC() {
+  const m = document.getElementById("mc-mode").value;
+  const brute = m === "bruteforce";
+  document.getElementById("mc-brute").style.display = brute ? "" : "none";
+  document.getElementById("mc-warn").style.display = brute ? "" : "none";
+}
+async function crackManual() {
+  const out = document.getElementById("mc-out");
+  out.textContent = "Menyerang...";
+  const mode = document.getElementById("mc-mode").value;
+  const body = { hash: document.getElementById("mc-input").value, mode };
+  if (mode === "bruteforce") {
+    body.charset = "lower";
+    body.max_length = document.getElementById("mc-maxlen").value;
+  }
+  const { ok, data } = await postJSON("/api/crack", body);
   out.innerHTML = renderCrack(data, ok);
 }
 

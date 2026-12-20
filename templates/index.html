@@ -73,6 +73,28 @@
       <div class="out" id="p4-out"></div>
     </section>
 
+    <!-- CRACKER MANUAL: tempel hash sendiri -->
+    <section class="step attack-border">
+      <div class="step-head">🔨 Hash Cracker (tempel manual) <span class="tag attack">Serangan</span></div>
+      <p class="sub">Tempel hash apa pun. Coba hash cepat dari langkah 1 (akan pecah), lalu coba hash Argon2id dari langkah 3 (cracker biasa akan menolaknya).</p>
+      <input type="text" id="mc-input" placeholder="tempel hash di sini (MD5 / SHA / Argon2id)">
+      <div class="row">
+        <div><label for="mc-mode">Mode</label>
+          <select id="mc-mode" onchange="toggleBruteMC()">
+            <option value="dictionary">Kamus (wordlist)</option>
+            <option value="bruteforce">Brute force</option>
+          </select></div>
+        <div id="mc-brute" style="display:none"><label for="mc-maxlen">Panjang maks</label>
+          <select id="mc-maxlen">
+            <option>3</option><option selected>4</option><option>5</option>
+            <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+          </select></div>
+      </div>
+      <div class="hint" id="mc-warn" style="display:none">Brute force tak punya batas waktu. Panjang 7+ bisa berjalan sangat lama — hentikan server (Ctrl+C) bila perlu.</div>
+      <button class="attack" onclick="crackManual()">Pecahkan</button>
+      <div class="out" id="mc-out">Tempel hash lalu klik Pecahkan.</div>
+    </section>
+
     <!-- ALAT BANTU: IDENTIFIER -->
     <section class="step neutral-border">
       <div class="step-head">🔎 Identifier <span class="tag neutral">Alat bantu</span></div>

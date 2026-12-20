@@ -72,8 +72,18 @@ def api_crack():
     salt = data.get("salt", "")
     position = data.get("salt_position", "prepend")
 
-    # Jika target adalah hash Argon2id, serang dengan cara lambat (dibatasi waktu).
+    # Jika target adalah hash Argon2id:
     if target.startswith("$argon2"):
+        # Cracker biasa (fast-hash) tidak boleh menyerangnya — tolak dengan jelas.
+        # Hanya langkah 4 yang mengirim allow_slow=True untuk serangan lambat.
+        if not data.get("allow_slow"):
+            return jsonify({
+                "refused": True,
+                "algorithm": "Argon2id",
+                "message": "Ini hash Argon2id, bukan hash cepat (MD5/SHA). "
+                           "Cracker biasa tidak bisa menyerangnya — justru itulah "
+                           "tujuan Argon2id. Pakai langkah 4 untuk serangan Argon2id yang benar.",
+            })
         inner = data.get("inner_algo") or None
         res = compare.attack_argon_hash(target, WORDLIST, inner)
         res["algorithm"] = "Argon2id" + (f" (membungkus {inner.upper()})" if inner else "")

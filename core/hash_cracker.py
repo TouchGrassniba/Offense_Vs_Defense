@@ -41,8 +41,10 @@ CHARSETS = {
     "digits": string.digits,
 }
 
-# Batas aman supaya permintaan web tidak menggantung selamanya.
-BRUTEFORCE_TIME_LIMIT = 5.0   # detik
+# Brute force dibatasi HANYA oleh panjang maksimal — tanpa batas waktu.
+# Peringatan: tanpa batas waktu, target yang tidak ketemu pada panjang pendek
+# bisa berjalan sangat lama (panjang 7+ praktis tak selesai). Hentikan server
+# dengan Ctrl+C di terminal bila perlu.
 BRUTEFORCE_MAX_LENGTH = 10    # karakter
 
 
@@ -79,7 +81,7 @@ def dictionary_attack(target: str, algo: str, words: list[str],
 
 def bruteforce_attack(target: str, algo: str, charset_name: str = "lower",
                       max_length: int = 4, salt: str = "", position: str = "prepend") -> dict:
-    """Coba semua kombinasi sampai max_length, dibatasi waktu & panjang."""
+    """Coba semua kombinasi sampai max_length. Dibatasi panjang saja, tanpa waktu."""
     target = target.strip().lower()
     charset = CHARSETS.get(charset_name, CHARSETS["lower"])
     max_length = min(max_length, BRUTEFORCE_MAX_LENGTH)
@@ -89,12 +91,6 @@ def bruteforce_attack(target: str, algo: str, charset_name: str = "lower",
     for length in range(1, max_length + 1):
         for combo in itertools.product(charset, repeat=length):
             attempts += 1
-            # Cek batas waktu setiap 50.000 percobaan (hemat ongkos time()).
-            if attempts % 50_000 == 0 and time.perf_counter() - start > BRUTEFORCE_TIME_LIMIT:
-                elapsed = time.perf_counter() - start
-                res = _result(False, None, attempts, elapsed, "brute force")
-                res["stopped"] = f"Dihentikan di batas {BRUTEFORCE_TIME_LIMIT}s."
-                return res
             word = "".join(combo)
             candidate = _apply_salt(word, salt, position)
             if _hash(candidate, algo) == target:
