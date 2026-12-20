@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offense vs Defense — Demo Kriptografi Kata Sandi</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>Offense vs Defense</h1>
+    <p>Tiga panel: kenali hash, serang hash cepat, lalu lihat kenapa Argon2id bertahan.</p>
+  </header>
+
+  <main class="grid">
+
+    <!-- PANEL 1: HASH IDENTIFIER -->
+    <section class="panel">
+      <h2>1. Hash Identifier <span class="tag neutral">Analisis</span></h2>
+      <div class="sub">Tebak jenis hash dari awalan dan panjangnya.</div>
+      <label for="id-input">Hash</label>
+      <input type="text" id="id-input" placeholder="mis. 5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8">
+      <button class="neutral" onclick="identify()">Identifikasi</button>
+      <div class="out" id="id-out">Tempel sebuah hash lalu klik Identifikasi.</div>
+    </section>
+
+    <!-- PANEL 2: HASH CRACKER -->
+    <section class="panel">
+      <h2>2. Hash Cracker <span class="tag attack">Serangan</span></h2>
+      <div class="sub">Pecah MD5/SHA-1/SHA-256/SHA-512. Wordlist: {{ wordlist_size }} kata.</div>
+      <label for="crack-input">Hash target</label>
+      <input type="text" id="crack-input" placeholder="hash yang ingin dipecah">
+      <div class="row">
+        <div>
+          <label for="crack-mode">Mode</label>
+          <select id="crack-mode" onchange="toggleBrute()">
+            <option value="dictionary">Kamus (wordlist)</option>
+            <option value="bruteforce">Brute force</option>
+          </select>
+        </div>
+        <div id="brute-opts" style="display:none">
+          <label for="crack-maxlen">Panjang maks</label>
+          <select id="crack-maxlen">
+            <option>3</option><option selected>4</option><option>5</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div><label for="crack-salt">Salt (opsional)</label><input type="text" id="crack-salt" placeholder="kosongkan jika tak ada"></div>
+        <div><label for="crack-saltpos">Posisi salt</label>
+          <select id="crack-saltpos"><option value="prepend">prepend</option><option value="append">append</option></select>
+        </div>
+      </div>
+      <button class="attack" onclick="crack()">Pecahkan</button>
+      <div class="out" id="crack-out">Masukkan hash. Jenisnya ditebak otomatis dari panjang.</div>
+    </section>
+
+    <!-- PANEL 3: PASSWORD VAULT -->
+    <section class="panel">
+      <h2>3. Password Vault <span class="tag defense">Pertahanan</span></h2>
+      <div class="sub">Argon2id (64 MiB, t=3) &rarr; kunci &rarr; AES-256-GCM.</div>
+      <label for="v-master">Master password</label>
+      <input type="password" id="v-master" placeholder="master password">
+      <label for="v-secret">Rahasia yang disimpan</label>
+      <input type="text" id="v-secret" placeholder="mis. token API, catatan">
+      <button class="defense" onclick="vaultEncrypt()">Enkripsi</button>
+      <div class="out" id="v-out">Hasil enkripsi muncul di sini, lengkap dengan waktu Argon2id.</div>
+      <button class="ghost" onclick="vaultDecrypt()">Dekripsi balik (uji integritas)</button>
+      <div class="hint" id="v-hint"></div>
+    </section>
+
+  </main>
+
+  <footer>
+    Berjalan lokal di <code>127.0.0.1:5000</code> &middot; alat belajar untuk UAS Kriptografi.
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
