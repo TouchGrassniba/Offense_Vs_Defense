@@ -2,18 +2,20 @@
 argon.py — sisi PERTAHANAN dengan Argon2id.
 
 Dua hal:
-  1. make(password)      -> simpan password sebagai hash Argon2id ($argon2id$...)
-  2. bruteforce(hash, …) -> serang hash Argon2id dengan brute force
+  1. make(value)         -> Argon2id atas sebuah string.
+                            value = password  -> Argon2id langsung.
+                            value = sebuah hash -> pembungkusan (bungkus hash).
+                            Operasinya sama: Argon2id atas string yang diberi.
+  2. bruteforce(hash, …) -> serang hash Argon2id dengan brute force.
 
-Inilah inti demo: brute force yang di hash cepat secepat kilat, di Argon2id
-jadi merangkak. Setiap tebakan harus menjalankan Argon2id (lambat + boros
-memori), jadi serangan brute force praktis tak akan selesai ("hampir anti
-crack"). Karena itu brute force Argon2id DIBATASI waktu — kalau tidak, satu
-permintaan web bisa berjalan bertahun-tahun. Hasil melaporkan kecepatan nyata
-lalu mengekstrapolasi berapa lama untuk menjebol seluruh ruang kunci.
+Saat menyerang, cracker TIDAK diberi tahu konstruksinya. Ia OTOMATIS mencoba
+beberapa kemungkinan untuk setiap tebakan: apakah hash ini Argon2id langsung
+dari password, atau membungkus MD5/SHA-1/SHA-256/SHA-512 dari password. Yang
+cocok dilaporkan.
 
-Argon2id dipakai LANGSUNG pada password (cara yang benar, sama seperti proyek
-password-manager di repo acuan), bukan membungkus hash lama.
+Karena setiap tebakan menjalankan Argon2id (lambat + boros memori), brute force
+praktis tak akan selesai. Maka serangan DIBATASI waktu, lalu kecepatannya
+diekstrapolasi ke seluruh ruang kunci.
 """
 
 from __future__ import annotations
@@ -29,39 +31,36 @@ from core.hash_cracker import CHARSETS, BRUTEFORCE_MAX_LENGTH, human_time, keysp
 # Parameter Argon2id — sama dengan proyek password-manager (64 MiB, t=3, p=4).
 PH = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, salt_len=16)
 
-# Batas waktu serangan (detik). HANYA untuk Argon2id, supaya web tidak macet
-# bertahun-tahun; justru lambatnya inilah yang mau ditunjukkan.
+# Batas waktu serangan (detik). HANYA untuk Argon2id; justru lambatnya yang
+# ingin ditunjukkan, jadi kita ukur kecepatan lalu ekstrapolasi.
 ARGON_BUDGET = 6.0
 
-
-def _inner(password: str, inner_algo: str | None) -> str:
-    """Isi yang masuk ke Argon2id. Tanpa inner_algo: password apa adanya (langsung).
-    Dengan inner_algo ('md5'/'sha256'): hash cepat lebih dulu (pembungkusan)."""
-    if inner_algo:
-        return hashlib.new(inner_algo, password.encode("utf-8")).hexdigest()
-    return password
-
-
-def _label(inner_algo: str | None) -> str:
-    return f"Argon2id (bungkus {inner_algo.upper()})" if inner_algo else "Argon2id (langsung)"
+# Konstruksi yang dicoba otomatis untuk tiap tebakan.
+_CONSTRUCTIONS = [
+    ("langsung", lambda w: w),
+    ("bungkus SHA-256", lambda w: hashlib.sha256(w.encode("utf-8")).hexdigest()),
+    ("bungkus SHA-1", lambda w: hashlib.sha1(w.encode("utf-8")).hexdigest()),
+    ("bungkus MD5", lambda w: hashlib.md5(w.encode("utf-8")).hexdigest()),
+    ("bungkus SHA-512", lambda w: hashlib.sha512(w.encode("utf-8")).hexdigest()),
+]
 
 
-def make(password: str, inner_algo: str | None = None) -> str:
-    """Simpan password sebagai Argon2id. inner_algo='md5'/'sha256' untuk membungkus
-    hash cepat lebih dulu: Argon2id(inner(password))."""
-    return PH.hash(_inner(password, inner_algo))
+def make(value: str) -> str:
+    """Argon2id atas sebuah string (password untuk 'langsung', atau sebuah hash
+    untuk 'bungkus hash'). Operasinya identik — hanya isinya yang berbeda."""
+    return PH.hash(value)
 
 
-def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4,
-               inner_algo: str | None = None) -> dict:
-    """Brute force sebuah hash Argon2id, dibatasi waktu ARGON_BUDGET.
-    inner_algo harus cocok dengan cara hash itu dibuat (langsung vs bungkus)."""
+def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4) -> dict:
+    """Brute force hash Argon2id, otomatis mencoba langsung vs pembungkusan.
+    Dibatasi waktu ARGON_BUDGET."""
     charset = CHARSETS.get(charset_name, CHARSETS["lower"])
     max_length = min(max_length, BRUTEFORCE_MAX_LENGTH)
 
     start = time.perf_counter()
     attempts = 0
     found = None
+    matched = None
     stopped = False
     for length in range(1, max_length + 1):
         for combo in itertools.product(charset, repeat=length):
@@ -70,12 +69,16 @@ def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4
                 break
             attempts += 1
             word = "".join(combo)
-            try:
-                PH.verify(argon_hash, _inner(word, inner_algo))
-                found = word
+            # Coba tiap konstruksi sampai salah satu cocok.
+            for name, transform in _CONSTRUCTIONS:
+                try:
+                    PH.verify(argon_hash, transform(word))
+                    found, matched = word, name
+                    break
+                except Exception:
+                    continue
+            if found:
                 break
-            except Exception:
-                continue
         if found or stopped:
             break
 
@@ -89,7 +92,7 @@ def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4
         "attempts": attempts,
         "elapsed": round(elapsed, 4),
         "rate": rate,
-        "algorithm": _label(inner_algo),
+        "algorithm": f"Argon2id ({matched})" if matched else "Argon2id",
         "charset_size": len(charset),
         "max_length": max_length,
         "keyspace": keyspace,

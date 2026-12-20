@@ -9,14 +9,21 @@
 <body>
   <header>
     <h1>Offense vs Defense</h1>
-    <p>Satu password, dua cara disimpan. Buktikan dengan brute force bahwa hash cepat jebol, tapi Argon2id hampir mustahil.</p>
+    <p>Buktikan dengan brute force: hash cepat jebol, hash yang diperkuat Argon2id hampir mustahil.</p>
   </header>
 
-  <main class="flow">
+  <nav class="tabs">
+    <button class="tab active" data-tab="make" onclick="showTab('make')">Buat Hash</button>
+    <button class="tab" data-tab="crack" onclick="showTab('crack')">Hash Cracker</button>
+    <button class="tab" data-tab="identify" onclick="showTab('identify')">Hash Identifier</button>
+    <button class="tab" data-tab="argon" onclick="showTab('argon')">Argon2id</button>
+  </nav>
 
-    <!-- BAGIAN 1 -->
-    <section class="card neutral">
-      <div class="card-head"><span class="num">1</span><h2>Buat Hash (cara lemah)</h2></div>
+  <main>
+
+    <!-- BUAT HASH -->
+    <section class="panel active neutral" id="tab-make">
+      <h2>Buat Hash (cara lemah)</h2>
       <p class="sub">Simpan password sebagai hash cepat MD5/SHA. Inilah cara yang rentan.</p>
       <div class="row">
         <div style="flex:3">
@@ -34,15 +41,13 @@
         </div>
       </div>
       <button class="btn-neutral" onclick="makeHash()">Buat hash</button>
-      <div class="out" id="mk-out">Hash muncul di sini.</div>
+      <div class="out" id="mk-out">Hash muncul di sini. Salin untuk dipakai di tab lain.</div>
     </section>
 
-    <div class="flow-note">Salin hash di atas, lalu tempel ke Cracker di bawah.</div>
-
-    <!-- BAGIAN 2 -->
-    <section class="card attack">
-      <div class="card-head"><span class="num">2</span><h2>Hash Cracker — Brute Force</h2></div>
-      <p class="sub">Tempel hash apa pun. Cracker mencoba semua kombinasi karakter sampai panjang yang dipilih.</p>
+    <!-- HASH CRACKER -->
+    <section class="panel attack" id="tab-crack">
+      <h2>Hash Cracker — Brute Force</h2>
+      <p class="sub">Tempel hash apa pun. Hash cepat dibrute force langsung; hash Argon2id dikenali otomatis (langsung atau pembungkusan) lalu diserang.</p>
       <label for="cr-hash">Hash target</label>
       <input type="text" id="cr-hash" placeholder="tempel hash MD5/SHA atau Argon2id di sini">
       <div class="row">
@@ -64,45 +69,32 @@
           </select>
         </div>
       </div>
-      <label for="cr-argon">Jika hash Argon2id, jenisnya</label>
-      <select id="cr-argon">
-        <option value="">Argon2id langsung</option>
-        <option value="md5">Bungkus MD5</option>
-        <option value="sha256">Bungkus SHA-256</option>
-      </select>
       <p class="warn">Hash cepat: tanpa batas waktu (panjang 6+ bisa lama, hentikan server dengan Ctrl+C bila perlu). Hash Argon2id: dibatasi beberapa detik lalu diekstrapolasi.</p>
       <button class="btn-attack" onclick="crack()">Brute force</button>
       <div class="out" id="cr-out">Hasil serangan muncul di sini.</div>
     </section>
 
-    <!-- BAGIAN 3 -->
-    <section class="card neutral">
-      <div class="card-head"><span class="num">3</span><h2>Hash Identifier</h2></div>
-      <p class="sub">Tempel hash apa pun. Akan disebut tegas: MD5, SHA, atau Argon2id, dan apakah bisa diserang cracker.</p>
+    <!-- HASH IDENTIFIER -->
+    <section class="panel neutral" id="tab-identify">
+      <h2>Hash Identifier</h2>
+      <p class="sub">Tempel hash apa pun. Akan disebut tegas: MD5, SHA, atau Argon2id, dan apakah bisa diserang.</p>
       <label for="id-hash">Hash</label>
       <input type="text" id="id-hash" placeholder="tempel hash di sini">
       <button class="btn-neutral" onclick="identify()">Identifikasi</button>
       <div class="out" id="id-out">Hasil identifikasi muncul di sini.</div>
     </section>
 
-    <!-- BAGIAN 4 -->
-    <section class="card defense">
-      <div class="card-head"><span class="num">4</span><h2>Simpan dengan Argon2id (cara aman)</h2></div>
-      <p class="sub">Simpan password yang sama sebagai hash Argon2id. Lalu salin hasilnya, tempel ke Cracker, dan bandingkan.</p>
-      <div class="row">
-        <div style="flex:3">
-          <label for="ar-pass">Password</label>
-          <input type="text" id="ar-pass" placeholder="password yang sama seperti Bagian 1">
-        </div>
-        <div style="flex:2">
-          <label for="ar-mode">Cara</label>
-          <select id="ar-mode">
-            <option value="">Argon2id langsung</option>
-            <option value="md5">Bungkus MD5</option>
-            <option value="sha256">Bungkus SHA-256</option>
-          </select>
-        </div>
-      </div>
+    <!-- ARGON2ID -->
+    <section class="panel defense" id="tab-argon">
+      <h2>Argon2id (cara aman)</h2>
+      <p class="sub">Perkuat dengan Argon2id, lalu salin hasilnya dan brute force di tab Hash Cracker untuk membandingkan.</p>
+      <label for="ar-mode">Cara</label>
+      <select id="ar-mode" onchange="argonModeChange()">
+        <option value="direct">Argon2id langsung (dari password)</option>
+        <option value="wrap">Bungkus hash (tempel hash dari tab Buat Hash)</option>
+      </select>
+      <label id="ar-label" for="ar-input">Password</label>
+      <input type="text" id="ar-input" placeholder="password">
       <button class="btn-defense" onclick="makeArgon()">Buat hash Argon2id</button>
       <div class="out" id="ar-out">Hash Argon2id muncul di sini.</div>
     </section>

@@ -61,12 +61,10 @@ def api_crack():
     if not target:
         return jsonify({"error": "Tempel sebuah hash dulu."}), 400
 
-    # Hash Argon2id -> serangan lambat (dibatasi waktu).
+    # Hash Argon2id -> serangan lambat (dibatasi waktu). Cracker otomatis
+    # mencoba langsung vs pembungkusan, tanpa perlu diberi tahu.
     if target.startswith("$argon2"):
-        inner = data.get("inner_algo") or None
-        if inner not in (None, "md5", "sha256"):
-            inner = None
-        return jsonify(argon.bruteforce(target, charset, max_length, inner))
+        return jsonify(argon.bruteforce(target, charset, max_length))
 
     # Hash cepat -> tebak algoritma dari panjang, lalu brute force.
     algo = hash_cracker.detect_algorithm(target)
@@ -85,15 +83,13 @@ def api_identify():
 
 @app.post("/api/argon")
 def api_argon():
-    """Bagian 4: simpan password sebagai hash Argon2id."""
+    """Bagian 4: Argon2id atas sebuah nilai (password untuk 'langsung', atau
+    sebuah hash untuk 'bungkus hash')."""
     data = request.get_json(silent=True) or {}
-    password = (data.get("password") or "").strip()
-    if not password:
-        return jsonify({"error": "Password tidak boleh kosong."}), 400
-    inner = data.get("inner_algo") or None
-    if inner not in (None, "md5", "sha256"):
-        inner = None
-    return jsonify({"hash": argon.make(password, inner)})
+    value = (data.get("value") or "").strip()
+    if not value:
+        return jsonify({"error": "Isi dulu password atau hash yang mau dibungkus."}), 400
+    return jsonify({"hash": argon.make(value)})
 
 
 if __name__ == "__main__":

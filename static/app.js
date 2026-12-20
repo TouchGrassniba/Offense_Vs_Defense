@@ -1,5 +1,11 @@
-// Logika frontend. Tiap bagian memanggil endpoint JSON-nya sendiri.
-// Tidak ada pengujian otomatis: pengguna menempel hash sendiri ke Cracker.
+// Logika frontend. Navigasi tab + tiap bagian memanggil endpoint JSON-nya.
+
+function showTab(name) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  document.querySelector(`.tab[data-tab="${name}"]`).classList.add("active");
+}
 
 async function postJSON(url, body) {
   const res = await fetch(url, {
@@ -19,13 +25,12 @@ function copyText(text, btn) {
   });
 }
 function hashLine(label, value) {
-  // Baris hash + tombol salin.
   return `<div class="hashline"><span class="k">${label}</span>` +
          `<button class="copy" onclick="copyText('${value}', this)">Salin</button></div>` +
          `<div class="mono">${value}</div>`;
 }
 
-// ---------- Bagian 1: buat hash cepat ----------
+// ---------- Buat Hash ----------
 async function makeHash() {
   const out = document.getElementById("mk-out");
   out.textContent = "Membuat hash...";
@@ -37,7 +42,7 @@ async function makeHash() {
   out.innerHTML = hashLine(data.algorithm, data.hash);
 }
 
-// ---------- Bagian 2: brute force ----------
+// ---------- Hash Cracker ----------
 async function crack() {
   const out = document.getElementById("cr-out");
   out.textContent = "Menyerang...";
@@ -45,7 +50,6 @@ async function crack() {
     hash: document.getElementById("cr-hash").value,
     charset: document.getElementById("cr-charset").value,
     max_length: document.getElementById("cr-maxlen").value,
-    inner_algo: document.getElementById("cr-argon").value,
   });
   if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
 
@@ -53,7 +57,7 @@ async function crack() {
     ? `~${fmt(Math.round(data.rate))} tebakan/detik`
     : `~${Number(data.rate).toFixed(2)} tebakan/detik`;
 
-  let h = `<span class="k">Algoritma:</span> ${data.algorithm}`;
+  let h = `<span class="k">Terdeteksi:</span> ${data.algorithm}`;
   h += data.slow ? `  <span class="badge-slow">LAMBAT</span>\n` : `  <span class="badge-fast">CEPAT</span>\n`;
   h += `<span class="k">Percobaan:</span> ${fmt(data.attempts)}  `;
   h += `<span class="k">Waktu:</span> ${data.elapsed}s  <span class="k">Kecepatan:</span> ${rate}\n\n`;
@@ -71,7 +75,7 @@ async function crack() {
   out.innerHTML = h;
 }
 
-// ---------- Bagian 3: identifier ----------
+// ---------- Hash Identifier ----------
 async function identify() {
   const out = document.getElementById("id-out");
   out.textContent = "Memproses...";
@@ -91,20 +95,21 @@ async function identify() {
   out.innerHTML = h;
 }
 
-// ---------- Bagian 4: Argon2id ----------
+// ---------- Argon2id ----------
+function argonModeChange() {
+  const wrap = document.getElementById("ar-mode").value === "wrap";
+  document.getElementById("ar-label").textContent = wrap ? "Hash (tempel dari tab Buat Hash)" : "Password";
+  document.getElementById("ar-input").placeholder = wrap ? "tempel hash cepat di sini" : "password";
+}
 async function makeArgon() {
   const out = document.getElementById("ar-out");
-  const mode = document.getElementById("ar-mode").value;
+  const wrap = document.getElementById("ar-mode").value === "wrap";
   out.textContent = "Menghitung Argon2id (sengaja lambat, tunggu sebentar)...";
   const { ok, data } = await postJSON("/api/argon", {
-    password: document.getElementById("ar-pass").value,
-    inner_algo: mode,
+    value: document.getElementById("ar-input").value,
   });
   if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
-  const label = mode === "" ? "Argon2id langsung"
-    : (mode === "md5" ? "Argon2id (bungkus MD5)" : "Argon2id (bungkus SHA-256)");
-  const pick = mode === "" ? "Argon2id langsung"
-    : (mode === "md5" ? "Bungkus MD5" : "Bungkus SHA-256");
+  const label = wrap ? "Argon2id (bungkus hash)" : "Argon2id (langsung)";
   out.innerHTML = hashLine(label, data.hash) +
-    `<div class="k" style="margin-top:8px">Salin hash ini, tempel ke Cracker (Bagian 2), pilih jenis "${pick}" yang sama, lalu brute force.</div>`;
+    '<div class="k" style="margin-top:8px">Salin hash ini, buka tab Hash Cracker, tempel, lalu brute force. Cracker akan mengenali sendiri jenisnya.</div>';
 }
