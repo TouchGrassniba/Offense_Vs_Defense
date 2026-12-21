@@ -1,18 +1,18 @@
 # Offense vs Defense — Brute Force vs Argon2id
 
-Web lokal untuk UAS Kriptografi. Fokusnya satu: membuktikan dengan **brute
-force** bahwa hash cepat (MD5/SHA) gampang dibobol, sedangkan password yang
-disimpan dengan **Argon2id** hampir mustahil dibobol — padahal passwordnya sama.
+Web lokal untuk UAS Kriptografi. Fokusnya satu: membuktikan bahwa hash cepat
+(MD5/SHA) gampang dibobol, sedangkan password yang disimpan dengan **Argon2id**
+hampir mustahil dibobol — padahal passwordnya sama.
 
-Tidak ada wordlist. Semua serangan memakai brute force (mencoba semua kombinasi
-karakter sampai panjang tertentu).
+Cracker punya dua mode serangan: **brute force** (mencoba semua kombinasi
+karakter) dan **serangan kamus** (mencoba kata dari wordlist). Wordlist diambil
+dari repo acuan: `10k-most-common.txt`, `john-the-ripper.txt`, `mixed_it.txt`.
 
 ## Alur (empat bagian, dari atas ke bawah)
 
 1. **Buat Hash (cara lemah)** — password jadi hash cepat MD5/SHA-1/SHA-256/SHA-512.
-2. **Hash Cracker — Brute Force** — tempel sebuah hash, pilih kumpulan karakter
-   dan panjang maksimal, lalu brute force. Deteksi otomatis apakah hash cepat
-   atau Argon2id.
+2. **Hash Cracker** — tempel sebuah hash, pilih mode (brute force atau serangan
+   kamus), lalu serang. Deteksi otomatis apakah hash cepat atau Argon2id.
 3. **Hash Identifier** — tempel sebuah hash, dapat jawaban tegas: MD5 / SHA /
    Argon2id, dan apakah bisa diserang.
 4. **Simpan dengan Argon2id (cara aman)** — password yang sama jadi hash

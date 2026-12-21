@@ -108,4 +108,36 @@ def _result(found, plaintext, attempts, elapsed, algo, charset, max_length, stop
         "slow": False,
         "stopped": stopped,
         "budget": BRUTEFORCE_BUDGET,
+        "mode": "bruteforce",
+    }
+
+
+def dictionary(target: str, algo: str, words: list[str]) -> dict:
+    """Serangan kamus: coba tiap kata dari wordlist. Hash cepat, jadi cepat."""
+    target = target.strip().lower()
+    hasher = ALGORITHMS[algo]
+    start = time.perf_counter()
+    attempts = 0
+    found = None
+    for word in words:
+        attempts += 1
+        if hasher(word.encode("utf-8")).hexdigest() == target:
+            found = word
+            break
+    elapsed = time.perf_counter() - start
+    rate = attempts / elapsed if elapsed > 0 else 0
+    total = len(words)
+    est = total / rate if rate > 0 else 0
+    return {
+        "found": found is not None,
+        "plaintext": found,
+        "attempts": attempts,
+        "elapsed": round(elapsed, 4),
+        "rate": rate,
+        "algorithm": algo,
+        "total": total,
+        "est_exhaust": human_time(est) if est else "-",
+        "slow": False,
+        "stopped": False,
+        "mode": "dictionary",
     }

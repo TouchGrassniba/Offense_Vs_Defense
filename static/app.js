@@ -43,14 +43,27 @@ async function makeHash() {
 }
 
 // ---------- Hash Cracker ----------
+function toggleCrackMode() {
+  const dict = document.getElementById("cr-mode").value === "dictionary";
+  document.getElementById("cr-bf").style.display = dict ? "none" : "";
+  document.getElementById("cr-dict").style.display = dict ? "" : "none";
+  document.getElementById("cr-warn").textContent = dict
+    ? "Serangan kamus mencoba kata dari wordlist. Password umum jebol seketika di hash cepat; di Argon2id tetap sangat lambat."
+    : "Hash cepat: berhenti otomatis di 20 detik lalu memberi estimasi. Hash Argon2id: dibatasi beberapa detik lalu diekstrapolasi.";
+}
+
 async function crack() {
   const out = document.getElementById("cr-out");
   out.textContent = "Menyerang...";
-  const { ok, data } = await postJSON("/api/crack", {
-    hash: document.getElementById("cr-hash").value,
-    charset: document.getElementById("cr-charset").value,
-    max_length: document.getElementById("cr-maxlen").value,
-  });
+  const mode = document.getElementById("cr-mode").value;
+  const body = { hash: document.getElementById("cr-hash").value, mode };
+  if (mode === "dictionary") {
+    body.wordlist = document.getElementById("cr-wordlist").value;
+  } else {
+    body.charset = document.getElementById("cr-charset").value;
+    body.max_length = document.getElementById("cr-maxlen").value;
+  }
+  const { ok, data } = await postJSON("/api/crack", body);
   if (!ok) { out.innerHTML = `<span class="bad">${data.error}</span>`; return; }
 
   const rate = data.rate >= 1000
@@ -59,11 +72,19 @@ async function crack() {
 
   let h = `<span class="k">Terdeteksi:</span> ${data.algorithm}`;
   h += data.slow ? `  <span class="badge-slow">LAMBAT</span>\n` : `  <span class="badge-fast">CEPAT</span>\n`;
+  h += `<span class="k">Metode:</span> ${data.mode === "dictionary" ? "kamus" : "brute force"}  `;
   h += `<span class="k">Percobaan:</span> ${fmt(data.attempts)}  `;
   h += `<span class="k">Waktu:</span> ${data.elapsed}s  <span class="k">Kecepatan:</span> ${rate}\n\n`;
 
   if (data.found) {
     h += `<span class="ok big">DIPECAHKAN: ${data.plaintext}</span>`;
+  } else if (data.mode === "dictionary") {
+    if (data.stopped) {
+      h += `<span class="bad">BELUM KETEMU — dihentikan di batas ${data.budget}s.</span>\n`;
+      h += `<span class="k">Dengan kecepatan ini, mencoba semua ${fmt(data.total)} kata perlu sekitar</span> <span class="bad big">${data.est_exhaust}</span>.`;
+    } else {
+      h += `<span class="bad">TIDAK ADA di wordlist ini (${fmt(data.total)} kata).</span>`;
+    }
   } else if (data.stopped) {
     h += `<span class="bad">BELUM KETEMU — dihentikan di batas ${data.budget}s.</span>\n`;
     h += `<span class="k">Dengan kecepatan ini, mencoba semua kombinasi sampai `;

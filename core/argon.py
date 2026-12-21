@@ -51,6 +51,17 @@ def make(value: str) -> str:
     return PH.hash(value)
 
 
+def _try_word(argon_hash: str, word: str) -> str | None:
+    """Coba sebuah kata lewat tiap konstruksi. Kembalikan nama yang cocok, atau None."""
+    for name, transform in _CONSTRUCTIONS:
+        try:
+            PH.verify(argon_hash, transform(word))
+            return name
+        except Exception:
+            continue
+    return None
+
+
 def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4) -> dict:
     """Brute force hash Argon2id, otomatis mencoba langsung vs pembungkusan.
     Dibatasi waktu ARGON_BUDGET."""
@@ -68,16 +79,9 @@ def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4
                 stopped = True
                 break
             attempts += 1
-            word = "".join(combo)
-            # Coba tiap konstruksi sampai salah satu cocok.
-            for name, transform in _CONSTRUCTIONS:
-                try:
-                    PH.verify(argon_hash, transform(word))
-                    found, matched = word, name
-                    break
-                except Exception:
-                    continue
-            if found:
+            matched = _try_word(argon_hash, "".join(combo))
+            if matched:
+                found = "".join(combo)
                 break
         if found or stopped:
             break
@@ -100,4 +104,43 @@ def bruteforce(argon_hash: str, charset_name: str = "lower", max_length: int = 4
         "slow": True,
         "stopped": stopped,
         "budget": ARGON_BUDGET,
+        "mode": "bruteforce",
+    }
+
+
+def dictionary(argon_hash: str, words: list[str]) -> dict:
+    """Serangan kamus terhadap hash Argon2id, otomatis mencoba langsung vs
+    pembungkusan. Dibatasi waktu ARGON_BUDGET karena tiap kata sangat mahal."""
+    start = time.perf_counter()
+    attempts = 0
+    found = None
+    matched = None
+    stopped = False
+    for word in words:
+        if time.perf_counter() - start > ARGON_BUDGET:
+            stopped = True
+            break
+        attempts += 1
+        matched = _try_word(argon_hash, word)
+        if matched:
+            found = word
+            break
+
+    elapsed = time.perf_counter() - start
+    rate = attempts / elapsed if elapsed > 0 else 0
+    total = len(words)
+    est = total / rate if rate > 0 else 0
+    return {
+        "found": found is not None,
+        "plaintext": found,
+        "attempts": attempts,
+        "elapsed": round(elapsed, 4),
+        "rate": rate,
+        "algorithm": f"Argon2id ({matched})" if matched else "Argon2id",
+        "total": total,
+        "est_exhaust": human_time(est) if est else "-",
+        "slow": True,
+        "stopped": stopped,
+        "budget": ARGON_BUDGET,
+        "mode": "dictionary",
     }

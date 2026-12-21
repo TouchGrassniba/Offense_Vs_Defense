@@ -50,7 +50,12 @@
       <p class="sub">Tempel hash apa pun. Hash cepat dibrute force langsung; hash Argon2id dikenali otomatis (langsung atau pembungkusan) lalu diserang.</p>
       <label for="cr-hash">Hash target</label>
       <input type="text" id="cr-hash" placeholder="tempel hash MD5/SHA atau Argon2id di sini">
-      <div class="row">
+      <label for="cr-mode">Mode serangan</label>
+      <select id="cr-mode" onchange="toggleCrackMode()">
+        <option value="bruteforce">Brute force (coba semua kombinasi)</option>
+        <option value="dictionary">Serangan kamus (wordlist)</option>
+      </select>
+      <div id="cr-bf" class="row">
         <div>
           <label for="cr-charset">Kumpulan karakter</label>
           <select id="cr-charset">
@@ -69,8 +74,16 @@
           </select>
         </div>
       </div>
-      <p class="warn">Hash cepat: berhenti otomatis di 20 detik lalu memberi estimasi. Hash Argon2id: dibatasi beberapa detik lalu diekstrapolasi.</p>
-      <button class="btn-attack" onclick="crack()">Brute force</button>
+      <div id="cr-dict" style="display:none">
+        <label for="cr-wordlist">Wordlist</label>
+        <select id="cr-wordlist">
+          <option value="10k">10.000 password terpopuler</option>
+          <option value="john">John the Ripper (3.106 kata)</option>
+          <option value="mixed">Mixed (419 kata)</option>
+        </select>
+      </div>
+      <p class="warn" id="cr-warn">Hash cepat: berhenti otomatis di 20 detik lalu memberi estimasi. Hash Argon2id: dibatasi beberapa detik lalu diekstrapolasi.</p>
+      <button class="btn-attack" onclick="crack()">Serang</button>
       <div class="out" id="cr-out">Hasil serangan muncul di sini.</div>
     </section>
 
