@@ -36,7 +36,8 @@ CHARSETS = {
     "alnum": string.ascii_letters + string.digits,  # a-zA-Z0-9 (62)
 }
 
-BRUTEFORCE_MAX_LENGTH = 10   # batas panjang; tidak ada batas waktu
+BRUTEFORCE_MAX_LENGTH = 10   # batas panjang
+BRUTEFORCE_BUDGET = 20.0     # detik; berhenti otomatis lalu laporkan estimasi
 
 
 def detect_algorithm(target: str) -> str | None:
@@ -62,7 +63,8 @@ def human_time(seconds: float) -> str:
 
 def bruteforce(target: str, algo: str, charset_name: str = "lower",
                max_length: int = 4) -> dict:
-    """Brute force sebuah hash cepat. Tanpa batas waktu, hanya panjang."""
+    """Brute force sebuah hash cepat. Berhenti otomatis di BRUTEFORCE_BUDGET detik,
+    lalu melaporkan estimasi waktu untuk menghabiskan seluruh ruang kunci."""
     target = target.strip().lower()
     charset = CHARSETS.get(charset_name, CHARSETS["lower"])
     max_length = min(max_length, BRUTEFORCE_MAX_LENGTH)
@@ -70,18 +72,25 @@ def bruteforce(target: str, algo: str, charset_name: str = "lower",
 
     start = time.perf_counter()
     attempts = 0
+    stopped = False
     for length in range(1, max_length + 1):
         for combo in itertools.product(charset, repeat=length):
+            # Cek batas waktu tiap 100.000 percobaan (hemat ongkos time()).
+            if attempts % 100_000 == 0 and time.perf_counter() - start > BRUTEFORCE_BUDGET:
+                stopped = True
+                break
             attempts += 1
             word = "".join(combo)
             if hasher(word.encode("utf-8")).hexdigest() == target:
                 return _result(True, word, attempts, time.perf_counter() - start,
                                algo, charset, max_length)
+        if stopped:
+            break
     return _result(False, None, attempts, time.perf_counter() - start,
-                   algo, charset, max_length)
+                   algo, charset, max_length, stopped)
 
 
-def _result(found, plaintext, attempts, elapsed, algo, charset, max_length):
+def _result(found, plaintext, attempts, elapsed, algo, charset, max_length, stopped=False):
     rate = attempts / elapsed if elapsed > 0 else 0
     keyspace = keyspace_upto(len(charset), max_length)
     est = keyspace / rate if rate > 0 else 0
@@ -97,5 +106,6 @@ def _result(found, plaintext, attempts, elapsed, algo, charset, max_length):
         "keyspace": keyspace,
         "est_exhaust": human_time(est) if est else "-",
         "slow": False,
-        "stopped": False,
+        "stopped": stopped,
+        "budget": BRUTEFORCE_BUDGET,
     }
